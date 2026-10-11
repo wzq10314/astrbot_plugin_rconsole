@@ -26,7 +26,7 @@ from .services.engine import ENGINE
 from .services.webpage import webpage_url, screenshot_and_send
 
 
-@register("astrbot_plugin_rconsole", "wzq10314", "RConsole 全功能核心 AstrBot 适配版", "1.0.6")
+@register("astrbot_plugin_rconsole", "wzq10314", "RConsole 全功能核心 AstrBot 适配版", "1.0.7")
 class RConsolePlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
@@ -182,6 +182,16 @@ class RConsolePlugin(Star):
         if route and route['fnc'] == 'biliScan':
             return
         if route and route['fnc'] != 'xhs':
+            # Match upstream resolver scope; commands such as login, translation
+            # and music selection are not gated by the private parsing switch.
+            resolver_names = {'douyin','tiktok','bili','twitter_x','instagram','acfun','xhs',
+                'bodianMusic','netease','weibo','general','sy2b','miyoushe','weishi','zuiyou',
+                'freyr','linkShareSummary','qqMusic','kugouMusic','qishuiMusic','aircraft',
+                'tieba','xiaoheihe','weixinChannel'}
+            if route['fnc'] in resolver_names and (
+                (not event.is_private_chat() and not event.get_group_id())
+                or (event.is_private_chat() and self.settings['upstream'].get('privateResolve') is not True)):
+                return
             if not self.settings['media_enable']:
                 if text.startswith('#'):
                     yield event.plain_result('媒体解析已关闭。')
@@ -231,6 +241,9 @@ class RConsolePlugin(Star):
                     if response: yield event.plain_result(response)
             return
         platform = identify_url(url)
+        if (not event.is_private_chat() and not event.get_group_id()) or (
+            event.is_private_chat() and self.settings['upstream'].get('privateResolve') is not True):
+            return
         if not self.settings['media_enable'] or not self.settings[f'{platform}_enable']:
             if explicit:
                 yield event.plain_result('该平台的媒体解析已在插件配置中关闭。')

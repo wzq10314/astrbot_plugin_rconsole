@@ -213,7 +213,7 @@ export class tools extends plugin {
         super({
             name: "R插件工具和学习类",
             dsc: "R插件工具相关指令",
-            event: "message.group",
+            event: "message",
             priority: 300,
             rule: [
                 {
@@ -358,6 +358,8 @@ export class tools extends plugin {
         this.videoSizeLimit = this.toolsConfig.videoSizeLimit;
         // 获取全局禁用的解析
         this.globalBlackList = this.toolsConfig.globalBlackList;
+        // 是否允许私聊触发解析（上游 66d2081）
+        this.privateResolve = this.toolsConfig.privateResolve === true;
         // 魔法接口
         this.proxyAddr = this.toolsConfig.proxyAddr;
         this.proxyPort = this.toolsConfig.proxyPort;
@@ -6248,6 +6250,9 @@ export class tools extends plugin {
      * @returns {Promise<boolean>}
      */
     async isEnableResolve(resolveName) {
+        // 只解析群聊或私聊，不把频道事件误当成群聊。
+        if (!this.e?.isGroup && !this.e?.isPrivate) return false;
+        if (this.e?.isPrivate && !this.privateResolve) return false;
         const controller = this.globalBlackList;
         // 如果不存在，那么直接放行
         if (controller == null) {
@@ -6315,7 +6320,7 @@ export class tools extends plugin {
             const videoSize = Math.floor(stats.size / (1024 * 1024));
             // 正常发送视频
             if (videoSize > videoSizeLimit) {
-                e.reply(`当前视频大小：${videoSize}MB，\n大于设置的最大限制：${videoSizeLimit}MB，\n改为上传群文件`);
+                e.reply(`当前视频大小：${videoSize}MB，\n大于设置的最大限制：${videoSizeLimit}MB，\n改为${e.isPrivate ? '发送文件' : '上传群文件'}`);
                 await this.uploadGroupFile(e, path); // uploadGroupFile 内部会处理删除
                 return true;
             } else {
@@ -6353,6 +6358,8 @@ export class tools extends plugin {
      * @return {Promise<void>}
      */
     async uploadGroupFile(e, path) {
+        // 私聊没有群文件，仍通过 AstrBot 宿主的原文件上传路径发送。
+        if (e.isPrivate) return e.friend.sendFile(path);
         // 判断是否是ICQQ
         if (e.bot?.sendUni) {
             await e.group.fs.upload(path);

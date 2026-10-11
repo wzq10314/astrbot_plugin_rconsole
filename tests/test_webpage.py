@@ -4,7 +4,12 @@ import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import AsyncMock,patch
-from test_plugin import Event,RConsolePlugin
+from test_plugin import Event, RConsolePlugin as _RConsolePlugin
+
+def RConsolePlugin(context, config):
+    # Historic media fixtures explicitly opt in to private parsing.
+    config['upstream'] = {'privateResolve': True, **config.get('upstream', {})}
+    return _RConsolePlugin(context, config)
 from astrbot_plugin_rconsole.services.webpage import webpage_url,screenshot_and_send
 from astrbot_plugin_rconsole.services.models import MediaError
 from astrbot_plugin_rconsole.utils.config import load_config

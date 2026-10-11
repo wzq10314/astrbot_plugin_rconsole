@@ -1,0 +1,23 @@
+{
+  "upstream_url": "https://gitee.com/kyrzy0416/rconsole-plugin",
+  "commit": "66d2081eacae9a00957ff70c59b8ad2da36c4e41",
+  "date": "2026-10-12",
+  "changed_upstream_files": {
+    "apps/tools.js": "7900a67f8a1d3241399a2c8e8cd2b66c9e68ab16a2e9699d745b5215baaddfb1",
+    "guoba.support.js": "5204383ae2a2608a0de5bbba904548962ffd80292e81914e17bdcce94543ee27",
+    "utils/yunzai-util.js": "5887fd0c3d87f03930df2eef91ac85079143c61880ef56e8d86a82540b7f8df0"
+  },
+  "mapping": {
+    "guoba.support.js": "_conf_schema.json → upstream.privateResolve",
+    "apps/tools.js": "engine/plugins/rconsole-plugin/apps/tools.js + main.py/worker event mapping",
+    "utils/yunzai-util.js": "engine/plugins/rconsole-plugin/utils/yunzai-util.js"
+  },
+  "preserve": [
+    "QQ official send receipt confirmation",
+    "no duplicated retries",
+    "custom media cards",
+    "safe process/network adapters",
+    "per-event recipient isolation"
+  ],
+  "public_config_fixture_source": "unchanged current GitHub defaults; not a production configuration export"
+}

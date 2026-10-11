@@ -88,6 +88,8 @@ def load_config(config, root: Path) -> dict:
         result[name] = result[name].strip()
     if not isinstance(result['upstream'], dict):
         raise ValueError('upstream 必须为配置对象')
+    if 'privateResolve' in result['upstream'] and type(result['upstream']['privateResolve']) is not bool:
+        raise ValueError('upstream.privateResolve 必须为布尔值 true/false')
     if not isinstance(result['engine_node'], str) or not result['engine_node'].strip():
         raise ValueError('engine_node 必须为 Node 可执行文件路径')
     from urllib.parse import urlsplit

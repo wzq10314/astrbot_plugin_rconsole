@@ -197,6 +197,11 @@
     "type": "object",
     "description": "原版功能配置（音乐、扫码、直播、评论、文章等）",
     "items": {
+      "privateResolve": {
+        "type": "bool",
+        "description": "启用私聊链接解析（默认关闭）；扫码登录、管理员命令、点歌和翻译不受此开关影响",
+        "default": false
+      },
       "globalBlackList": {
         "type": "list",
         "description": "全局黑名单解析",

@@ -11,7 +11,12 @@ import unittest
 from unittest.mock import AsyncMock, patch
 from urllib.parse import quote
 
-from test_plugin import Event, RConsolePlugin
+from test_plugin import Event, RConsolePlugin as _RConsolePlugin
+
+def RConsolePlugin(context, config):
+    # Historic media fixtures explicitly opt in to private parsing.
+    config['upstream'] = {'privateResolve': True, **config.get('upstream', {})}
+    return _RConsolePlugin(context, config)
 from astrbot_plugin_rconsole.services import pipeline
 from astrbot_plugin_rconsole.services.bilibili import BilibiliService
 from astrbot_plugin_rconsole.services.bilibili_login import create_login, cookies_from_headers, poll_login, LoginResult

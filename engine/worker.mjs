@@ -70,7 +70,7 @@ globalThis.Bot={makeForwardMsg:async rows=>({type:'node',data:rows}),sendApi:api
  pickUser:id=>({sendMsg:message=>call('reply',{message,private:true,user_id:id})}),
  pickGroup:id=>({sendMsg:message=>call('reply',{message,group_id:id})})};
 const upload=file=>call('upload',{file});
-const e={...msg,bot:Bot,reply:(message)=>call('reply',{message}),
+const e={...msg,isPrivate:msg.isPrivate===true,isGroup:msg.isGroup===true,bot:Bot,reply:(message)=>call('reply',{message}),
  group:{sendFile:upload,fs:{upload}},friend:{sendFile:upload},
  runtime:{common:{makeForwardMsg:async(_e,rows)=>Bot.makeForwardMsg(rows)}},
  getReply:()=>call('get_reply',{}),getReplyMsg:()=>call('get_reply',{})};

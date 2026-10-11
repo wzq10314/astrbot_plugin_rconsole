@@ -40,6 +40,7 @@ class Api(BaseHTTPRequestHandler):
 
 class EngineTests(unittest.IsolatedAsyncioTestCase):
     def plugin(self,**settings):
+        settings={**settings, 'upstream': {'privateResolve': True, **settings.get('upstream', {})}}
         config=Config(media_cooldown=0,engine_node=os.environ.get('RCONSOLE_TEST_NODE','node'),**settings)
         plugin=RConsolePlugin(None,config)
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)

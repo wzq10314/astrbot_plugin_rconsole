@@ -144,7 +144,8 @@ class EngineHost:
                 'msg': text, 'message': normalized, 'user_id': str(event.get_sender_id()),
                 'group_id': str(event.get_group_id()) if event.get_group_id() else None,
                 'self_id': str(getattr(event.message_obj,'self_id','')),
-                'isMaster': is_admin(event,self.plugin.settings), 'isGroup': not event.is_private_chat(),
+                'isMaster': is_admin(event,self.plugin.settings), 'isPrivate': event.is_private_chat(),
+                'isGroup': bool(event.get_group_id()) and not event.is_private_chat(),
                 'sender': {'card': getattr(event.message_obj,'sender',None) and getattr(event.message_obj.sender,'nickname','') or str(event.get_sender_id())},
                 'reply_id': next((s.get('id') for s in normalized if s.get('type')=='reply'),None)}}
             # Omit reply_id when absent: upstream checks undefined rather than null.
