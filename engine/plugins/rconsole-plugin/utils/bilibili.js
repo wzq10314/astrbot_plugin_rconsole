@@ -457,6 +457,12 @@ export async function getDownloadUrl(url, SESSDATA, qn, duration = 0, smartResol
                 return { videoUrl: null, audioUrl: null };
             }
 
+            // A fixed QN is a ceiling, not permission to silently upgrade.
+            if (!smartResolution && Number.isFinite(Number(currentQuality)) && Number(currentQuality) > parseInt(qn)) {
+                return { videoUrl: null, audioUrl: null,
+                    skipReason: `接口仅返回高于所选画质(QN:${qn})的试看视频，已跳过；未自动升级画质` };
+            }
+
             // 智能分辨率：如果超限则依次尝试更低清晰度
             if (smartResolution && currentDurl.size) {
                 const acceptQuality = (streamData.acceptQuality || []).sort((a, b) => b - a);
@@ -533,8 +539,12 @@ export async function getDownloadUrl(url, SESSDATA, qn, duration = 0, smartResol
     if (smartResolution) {
         matchingVideos = video; // 使用所有视频流
     } else {
-        // 非智能分辨率：按请求画质筛选
-        matchingVideos = video.filter(v => v.height === targetHeight);
+        // Fixed quality must never upgrade height or QN (e.g. 720P -> 720P60).
+        // Keep future QN values working: compare numeric tiers, not a closed enum.
+        const requestedQn = parseInt(qn);
+        const permittedVideos = video.filter(v => v.height <= targetHeight &&
+            (!Number.isFinite(Number(v.id)) || Number(v.id) <= requestedQn));
+        matchingVideos = permittedVideos.filter(v => v.height === targetHeight);
 
         // 如果找不到完全匹配的，找最接近但不超过目标分辨率的
         if (matchingVideos.length === 0) {
@@ -543,8 +553,7 @@ export async function getDownloadUrl(url, SESSDATA, qn, duration = 0, smartResol
             logger.warn(`[R插件][BILI下载] ⚠️ 请求的${targetHeight}p画质不可用，API返回的最高画质: ${availableHeights[0]}p`);
             logger.info(`[R插件][BILI下载] API可用分辨率列表: ${availableHeights.join('p, ')}p`);
 
-            matchingVideos = video
-                .filter(v => v.height <= targetHeight)
+            matchingVideos = permittedVideos
                 .sort((a, b) => b.height - a.height);
 
             // 获取最高的可用分辨率的所有视频流
@@ -554,11 +563,11 @@ export async function getDownloadUrl(url, SESSDATA, qn, duration = 0, smartResol
             }
         }
 
-        // 如果还是找不到，使用所有可用的最低分辨率视频流
+        // No eligible stream: report an explicit skip instead of selecting a
+        // higher stream and surprising the operator's fixed-quality choice.
         if (matchingVideos.length === 0) {
-            const minHeight = Math.min(...video.map(v => v.height));
-            matchingVideos = video.filter(v => v.height === minHeight);
-            logger.error(`[R插件][BILI下载] 所有视频流都高于请求画质，使用最低可用: ${minHeight}p`);
+            return { videoUrl: null, audioUrl: null,
+                skipReason: `没有不高于所选画质(${targetHeight}p / QN:${qn})的可用视频流，已跳过；未自动升级画质` };
         }
     }
 

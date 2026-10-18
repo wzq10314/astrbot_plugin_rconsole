@@ -16,6 +16,8 @@ from astrbot.api import logger
 
 from .models import MediaError
 from .engine_trace import EngineTrace
+from .bili_config import apply_bilibili_quality
+from .media_limits import media_limit_bytes, send_budget_bytes, disk_budgets_bytes
 from ..utils.http import PublicHTTP
 from ..core.permission import is_admin
 from ..adapters.official import is_official, state_namespace, event_segments, quoted_message, send_segments
@@ -81,10 +83,16 @@ class EngineHost:
             defaults['biliSessData']=match[1] if match else ''
         defaults['defaultPath'] = (self.data / 'runtime/data/rcmp4').as_posix() + '/'
         defaults['videoSizeLimit'] = self.plugin.settings['media_max_size_mb']
+        defaults['mediaMaxSizeMb'] = self.plugin.settings['media_max_size_mb']
+        smart_limit = defaults.get('biliFileSizeLimit', self.plugin.settings['media_max_size_mb'])
+        if type(smart_limit) is not int or smart_limit < 1:
+            smart_limit = self.plugin.settings['media_max_size_mb']
+        defaults['biliFileSizeLimit'] = min(smart_limit, self.plugin.settings['media_max_size_mb'])
         defaults['queueConcurrency'] = 1
         # These must always be configured by the bot operator, never inherited shared services.
         defaults['useLocalNeteaseAPI'] = True
-        return defaults
+        return apply_bilibili_quality(defaults, self.plugin.settings,
+            source_config=self.plugin.settings.get('_rconsole_bili_quality_source'))
 
     async def close(self):
         process = self.process
@@ -196,7 +204,8 @@ class EngineHost:
         while True:
             await asyncio.sleep(2)
             sizes=[p.stat().st_size for p in work.rglob('*') if p.is_file()]
-            if sum(sizes)>512*1024*1024 or max(sizes,default=0)>256*1024*1024:
+            single_limit, total_limit = disk_budgets_bytes(self.plugin.settings['media_max_size_mb'])
+            if sum(sizes)>total_limit or max(sizes,default=0)>single_limit:
                 await self.close();return
 
     async def write(self,data):
@@ -321,21 +330,30 @@ class EngineHost:
 
     async def local_file(self,value):
         value=str(value)
+        maximum = media_limit_bytes(self.plugin.settings['media_max_size_mb'])
+        if value.startswith('data:image/') and ';base64,' in value:
+            value = 'base64://' + value.split(';base64,',1)[1]
         if value.startswith('base64://'):
-            if len(value)>self.plugin.settings['media_max_size_mb']*1024*1024*4//3+32: raise MediaError('文件超过发送上限。')
+            encoded = value.removeprefix('base64://')
+            padding = len(encoded) - len(encoded.rstrip('='))
+            size = len(encoded) * 3 // 4 - padding
+            if len(encoded) % 4 or padding > 2 or size > maximum:
+                raise MediaError('文件超过发送上限或 Base64 格式无效。')
+            self.bytes_sent += size
+            if self.bytes_sent > send_budget_bytes(self.plugin.settings['media_max_size_mb']):
+                raise MediaError('本次发送总量超过上限。')
             return value
-        if value.startswith('data:image/') and ';base64,' in value: return 'base64://'+value.split(';base64,',1)[1]
         if value.startswith(('http://','https://')):
             target=self.data/'runtime'/('send-'+hashlib.sha256(value.encode()).hexdigest()[:20])
             async with PublicHTTP(30) as http:
-                await http.download(value,target,self.plugin.settings['media_max_size_mb']*1024*1024)
+                await http.download(value,target,maximum)
         else:
             target=Path(value.removeprefix('file://')).resolve()
             if not any(target.is_relative_to(p.resolve()) for p in [self.data,ENGINE/'plugins/rconsole-plugin/resources']):
                 raise MediaError('媒体文件不在插件缓存目录中。')
-        if not target.is_file() or target.stat().st_size>self.plugin.settings['media_max_size_mb']*1024*1024: raise MediaError('文件不存在或超过发送上限。')
+        if not target.is_file() or target.stat().st_size>maximum: raise MediaError('文件不存在或超过发送上限。')
         self.bytes_sent+=target.stat().st_size
-        if self.bytes_sent>128*1024*1024: raise MediaError('本次发送总量超过上限。')
+        if self.bytes_sent>send_budget_bytes(self.plugin.settings['media_max_size_mb']): raise MediaError('本次发送总量超过上限。')
         return 'base64://'+base64.b64encode(target.read_bytes()).decode()
 
     async def segments(self,message):

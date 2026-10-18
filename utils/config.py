@@ -71,7 +71,7 @@ def load_config(config, root: Path) -> dict:
         raise ValueError("shell_allowlist 必须包含完整命令字符串")
     for name, minimum, maximum in (
         ("command_timeout", 1, 30), ("max_output_chars", 100, 4000), ("query_port", 1, 65535),
-        ("media_max_size_mb", 1, 64), ("media_max_duration", 1, 3600), ("media_max_images", 1, 30),
+        ("media_max_size_mb", 1, 200), ("media_max_duration", 1, 3600), ("media_max_images", 1, 30),
         ("media_request_timeout", 5, 60), ("media_total_timeout", 30, 600), ("media_cooldown", 0, 300),
         ("engine_timeout", 60, 600), ("webpage_timeout", 15, 90), ("webpage_max_height", 900, 10000)
     ):
@@ -99,4 +99,12 @@ def load_config(config, root: Path) -> dict:
         url=urlsplit(registry.strip())
         if url.scheme!='https' or not url.hostname or url.username or url.password or url.query or url.fragment or any(ord(c)<33 for c in registry.strip()):
             raise ValueError('engine_npm_registry 必须是无账号密码的 HTTPS 地址')
+    # Preserve only non-sensitive explicit quality input, before defaults hide
+    # whether the WebUI QN or a legacy upstream enum was actually configured.
+    source = {}
+    if 'bilibili_quality' in values:
+        source['bilibili_quality'] = values['bilibili_quality']
+    if isinstance(values.get('upstream'), dict) and 'biliResolution' in values['upstream']:
+        source['upstream'] = {'biliResolution': values['upstream']['biliResolution']}
+    result['_rconsole_bili_quality_source'] = source
     return result

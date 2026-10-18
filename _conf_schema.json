@@ -94,7 +94,7 @@
     "default": []
   },
   "media_max_size_mb": {
-    "description": "每条内容下载总量上限 MiB（1～64），默认32",
+    "description": "媒体下载与单文件发送上限 MiB（1～200），完整核心与兼容解析共用；平台本身的限制仍有效，默认32",
     "type": "int",
     "default": 32
   },
@@ -124,7 +124,7 @@
     "default": 10
   },
   "bilibili_quality": {
-    "description": "B站画质：16=360P，32=480P，64=720P，80=1080P，受平台权限限制",
+    "description": "B站普通视频固定画质：16=360P，32=480P，64=720P，80=1080P；两条解析路径均生效，优先于旧索引；关闭智能分辨率时只允许降档，不向上升级，受平台权限限制",
     "type": "int",
     "default": 32
   },
@@ -315,7 +315,7 @@
       },
       "biliResolution": {
         "type": "int",
-        "description": "哔哩哔哩的下载画质，默认480p（因为不用登录），参考 {BILI_RESOLUTION_LIST}",
+        "description": "旧版画质索引，仅兼容未设置上方 B站画质 的配置；上方明确选择优先，8=720P、6=1080P、5=1080P+、9=480P",
         "default": 5
       },
       "biliBangumiDirect": {
@@ -335,12 +335,12 @@
       },
       "biliSmartResolution": {
         "type": "bool",
-        "description": "智能分辨率：在尽可能清晰的情况下，不超过限制大小不上传群文件",
+        "description": "开启后按目标大小自动选择画质，可能高于上方固定档位；关闭时遵循上方固定画质，只允许降档",
         "default": false
       },
       "biliFileSizeLimit": {
         "type": "int",
-        "description": "文件大小限制（MB），配合智能分辨率使用，默认100MB",
+        "description": "智能分辨率的目标文件大小 MiB，不超过上方媒体大小上限（最大200）；默认100",
         "default": 100
       },
       "biliMinResolution": {

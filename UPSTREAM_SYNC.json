@@ -1,23 +1,29 @@
 {
   "upstream_url": "https://gitee.com/kyrzy0416/rconsole-plugin",
-  "commit": "66d2081eacae9a00957ff70c59b8ad2da36c4e41",
-  "date": "2026-10-12",
+  "commit": "7a078112a0c5ec9b4228171bd498efc975f4de16",
+  "date": "2026-10-18",
   "changed_upstream_files": {
-    "apps/tools.js": "7900a67f8a1d3241399a2c8e8cd2b66c9e68ab16a2e9699d745b5215baaddfb1",
-    "guoba.support.js": "5204383ae2a2608a0de5bbba904548962ffd80292e81914e17bdcce94543ee27",
-    "utils/yunzai-util.js": "5887fd0c3d87f03930df2eef91ac85079143c61880ef56e8d86a82540b7f8df0"
+    "apps/tools.js": "7e92a1d8d561e699d4827982e6c0cfd3e1e3556a9704025713207ed679f3c26d",
+    "utils/music-platform/qq.js": "1220f474ac6aa6a15e863bcccb8792de0076c3e4c4712aab1f2c7a2424da6939",
+    "utils/qqmusic.js": "50d3ae9b5341ee4979a5f6300c84ef1047d70132c92f2ef1390a4ed7255397de"
   },
   "mapping": {
-    "guoba.support.js": "_conf_schema.json → upstream.privateResolve",
-    "apps/tools.js": "engine/plugins/rconsole-plugin/apps/tools.js + main.py/worker event mapping",
-    "utils/yunzai-util.js": "engine/plugins/rconsole-plugin/utils/yunzai-util.js"
+    "apps/tools.js": "engine/plugins/rconsole-plugin/apps/tools.js",
+    "utils/music-platform/qq.js": "engine/plugins/rconsole-plugin/utils/music-platform/qq.js",
+    "utils/qqmusic.js": "engine/plugins/rconsole-plugin/utils/qqmusic.js"
   },
   "preserve": [
     "QQ official send receipt confirmation",
     "no duplicated retries",
     "custom media cards",
     "safe process/network adapters",
-    "per-event recipient isolation"
+    "per-event recipient isolation",
+    "200 MiB bounded media downloads",
+    "AstrBot Bilibili quality 64 maps to fixed 720P with no automatic quality upgrade",
+    "Per-user private state and trace sanitization"
   ],
-  "public_config_fixture_source": "unchanged current GitHub defaults; not a production configuration export"
+  "public_config_fixture_source": "unchanged current GitHub defaults; not a production configuration export",
+  "previous_commit": "66d2081eacae9a00957ff70c59b8ad2da36c4e41",
+  "owner_parent_commit": "a56b59c21f6a67886188b290f1e03096b586acc9",
+  "upstream_github_url": "https://github.com/zhiyu1998/rconsole-plugin"
 }
