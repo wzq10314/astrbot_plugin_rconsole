@@ -107,7 +107,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
     async def test_real_worker_play_download_and_later_upload(self):
         server=ThreadingHTTPServer(('127.0.0.1',0),Api);Thread(target=server.serve_forever,daemon=True).start()
         self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
-        plugin=self.plugin(upstream={'neteaseCloudAPIServer':f'http://127.0.0.1:{server.server_port}','neteaseCookie':'MUSIC_U=fixture-cookie'})
+        plugin=self.plugin(upstream={'useNeteaseSongRequest':True,'neteaseCloudAPIServer':f'http://127.0.0.1:{server.server_port}','neteaseCookie':'MUSIC_U=fixture-cookie'})
         event=Event('#播放 测试')
         await plugin.engine.execute(event)
         self.assertTrue(any(p.read_bytes().startswith(b'ID3') for p in (plugin.engine.data/'runtime').rglob('*.mp3')))

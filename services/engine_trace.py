@@ -64,12 +64,28 @@ class EngineTrace:
     def rpc_begin(self, op):
         self.rpc = (op if op in RPCS else 'unknown', time.monotonic())
 
-    def rpc_end(self):
-        if self.rpc:
-            elapsed = round((time.monotonic()-self.rpc[1])*1000)
-            if elapsed >= 1000:
-                self.logger.info('RConsole trace=%s adapter=%s elapsed_ms=%s', self.id, self.rpc[0], elapsed)
-        self.rpc = None
+    def rpc_end(self, error=None, delivery=None):
+        # Fast calls are recorded too: elapsed alone is not an acknowledgement.
+        rpc, self.rpc = self.rpc, None
+        if not rpc:
+            return
+        elapsed = max(0, round((time.monotonic()-rpc[1])*1000))
+        message = 'RConsole trace=%s adapter=%s elapsed_ms=%s result=%s'
+        args = [self.id, rpc[0], elapsed, 'error' if error is not None else 'ok']
+        if error is not None:
+            allowed = {'AdapterSendTimeout', 'AdapterSendError', 'AdapterSendRejected',
+                       'AdapterMediaError', 'AdapterError'}
+            code = error if isinstance(error, str) and error in allowed else 'AdapterError'
+            message += ' error=%s'
+            args.append(code)
+        if isinstance(delivery, str) and delivery in {'unknown', 'not_sent'}:
+            message += ' delivery=%s'
+            args.append(delivery)
+        try:
+            self.logger.info(message, *args)
+        except Exception:
+            # Diagnostics cannot replace the original adapter failure.
+            pass
 
     def finish(self, outcome):
         now = time.monotonic()

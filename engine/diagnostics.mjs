@@ -7,6 +7,7 @@ const EVENTS=new Set(['begin','end','error','headers','timeout','pending','snaps
 const APPS=new Set(['help','query','songRequest','switchers','tools','update']);
 const METHODS=new Set(['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS','CONNECT','TRACE']);
 const ERRORS=new Set([
+ 'AdapterSendTimeout','AdapterSendError','AdapterSendRejected','AdapterMediaError',
  'Error','TypeError','RangeError','SyntaxError','ReferenceError','AggregateError',
  'TimeoutError','AbortError','ProtocolError','PermissionError','PollingError',
  'ECONNABORTED','ECONNREFUSED','ECONNRESET','EHOSTUNREACH','ENETUNREACH',

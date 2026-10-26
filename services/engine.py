@@ -16,6 +16,7 @@ from astrbot.api import logger
 
 from .models import MediaError
 from .engine_trace import EngineTrace
+from .engine_errors import AdapterError, adapter_error, fatal_message
 from .bili_config import apply_bilibili_quality
 from .media_limits import media_limit_bytes, send_budget_bytes, disk_budgets_bytes
 from ..utils.http import PublicHTTP
@@ -146,7 +147,7 @@ class EngineHost:
             try: self.state = json.loads(self.state_path.read_text(encoding='utf-8'))
             except FileNotFoundError: self.state = {}
             except (ValueError, OSError): raise MediaError('插件状态文件损坏或不可读，请检查 engine-state.json 备份。') from None
-            self.event = event; self.sent = 0; self.bytes_sent = 0
+            self.event = event; self.sent = 0; self.send_attempts = 0; self.bytes_sent = 0
             normalized = event_segments(event)
             payload = {'start': True, 'route': route, 'config': config, 'work': str(work), 'event': {
                 'msg': text, 'message': normalized, 'user_id': str(event.get_sender_id()),
@@ -176,7 +177,7 @@ class EngineHost:
                             trace.record(packet.get('data'));continue
                         if op=='done': done=True;break
                         if op=='fatal':
-                            raise MediaError('解析核心运行失败（'+str(packet.get('data',{}).get('type','Error'))+'），请运行 #rtools engine 检查依赖。')
+                            raise MediaError(fatal_message(packet.get('data',{}).get('type','Error')))
                         if not packet.get('id'): continue
                         trace.rpc_begin(op)
                         try: result=await self.handle(op,packet.get('data') or {})
@@ -184,9 +185,14 @@ class EngineHost:
                             raise
                         except Exception as exc:
                             error=str(exc) if isinstance(exc,MediaError) else 'AstrBot 适配操作失败（'+type(exc).__name__+'）'
-                            await self.write({'id':packet['id'],'error':redact(error,self.plugin.settings)})
-                        else: await self.write({'id':packet['id'],'result':result})
-                        trace.rpc_end()
+                            code = exc.code if isinstance(exc, AdapterError) else None
+                            delivery = exc.delivery if isinstance(exc, AdapterError) else None
+                            trace.rpc_end(error=code or 'AdapterError', delivery=delivery)
+                            await self.write({'id':packet['id'],'error':redact(error,self.plugin.settings),
+                                              'error_code':code})
+                        else:
+                            trace.rpc_end()
+                            await self.write({'id':packet['id'],'result':result})
                     if not done: raise MediaError('解析进程提前退出，请检查依赖、下载大小和运行内存。')
                 if self.sent==0: raise MediaError('原版核心没有返回可发送内容，请检查该功能开关、Cookie 或接口状态。')
                 outcome='done'
@@ -388,17 +394,35 @@ class EngineHost:
             result = await send_segments(self.event, await self.segments(data.get('message', '')))
             self.sent += 1
             return result
-        self.sent+=1
-        if self.sent>60: raise MediaError('单次消息数量超过上限。')
-        segments=await self.segments(data.get('message',''))
+        self.send_attempts = getattr(self, 'send_attempts', 0) + 1
+        if self.send_attempts>60: raise MediaError('单次消息数量超过上限。')
+        try:
+            segments=await self.segments(data.get('message',''))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise adapter_error(exc, stage='prepare') from None
         private=self.event.is_private_chat() or bool(data.get('private'))
         target={'user_id':self.event.get_sender_id()} if private else {'group_id':self.event.get_group_id()}
         # Never route source-generated messages to arbitrary users or groups.
         forward=segments and all(s['type']=='node' for s in segments)
         action=('send_private_' if private else 'send_group_')+('forward_msg' if forward else 'msg')
-        result=await self.event.bot.call_action(action,**target,**{('messages' if forward else 'message'):segments})
-        if result.get('status')=='failed' or result.get('retcode',0): raise MediaError('NapCat 消息发送失败，请检查协议端日志。')
-        return result.get('data',result)
+        try:
+            result=await self.event.bot.call_action(action,**target,**{('messages' if forward else 'message'):segments})
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise adapter_error(exc) from None
+        if not isinstance(result, dict):
+            raise AdapterError('AdapterSendError')
+        if result.get('status')=='failed' or result.get('retcode',0):
+            raise AdapterError('AdapterSendRejected')
+        receipt=result.get('data',result)
+        if not isinstance(receipt, dict) or not receipt.get('message_id'):
+            # A missing receipt is not proof that nothing was sent. Never trigger upstream retry.
+            raise AdapterError('AdapterSendError')
+        self.sent+=1
+        return receipt
 
     async def upload(self,file):
         if is_official(self.event):
@@ -410,7 +434,19 @@ class EngineHost:
             return result
         private=self.event.is_private_chat()
         target={'user_id':self.event.get_sender_id()} if private else {'group_id':self.event.get_group_id()}
-        result=await self.event.bot.call_action('upload_private_file' if private else 'upload_group_file',
-            **target,file=await self.local_file(file),name=Path(file).name)
-        if result.get('status')=='failed' or result.get('retcode',0): raise MediaError('NapCat 文件上传失败。')
+        try:
+            prepared=await self.local_file(file)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise adapter_error(exc, stage='prepare') from None
+        try:
+            result=await self.event.bot.call_action('upload_private_file' if private else 'upload_group_file',
+                **target,file=prepared,name=Path(file).name)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise adapter_error(exc) from None
+        if not isinstance(result,dict): raise AdapterError('AdapterSendError')
+        if result.get('status')=='failed' or result.get('retcode',0): raise AdapterError('AdapterSendRejected')
         self.sent+=1;return result

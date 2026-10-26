@@ -2,6 +2,13 @@ import fs from 'fs/promises';
 import axios from 'axios'
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {optionalPreview} from '../../../delivery-policy.mjs';
+
+// Only the Bilibili information card is optional. Final media sends still propagate failure.
+export function replyOptionalPreview(e, Bot, message, ...args) {
+    return optionalPreview(() => replyWithRetry(e, Bot, message, ...args),
+        row => globalThis.rc?.diagnostics?.record(row));
+}
 
 // 媒体处理计数器（图片+视频）
 let processedMediaCount = 0;

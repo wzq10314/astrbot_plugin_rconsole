@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import YAML from 'yaml';
 import {installNetwork} from './network.mjs';
 import {createDiagnostics,installFetchDiagnostics,safeError} from './diagnostics.mjs';
+import {rpcError} from './delivery-policy.mjs';
 import renderer from './lib/puppeteer/puppeteer.js';
 
 const output=process.stdout.write.bind(process.stdout);
@@ -34,13 +35,14 @@ const first=new Promise(resolve=>boot=resolve);
 lines.on('line',line=>{
  try {const x=JSON.parse(line);if(x.start){boot(x);return}
  const p=pending.get(x.id);if(!p)return;pending.delete(x.id);
- x.error?p.reject(new Error(x.error)):p.resolve(x.result);
+ x.error?p.reject(rpcError(x)):p.resolve(x.result);
  }catch{emit({op:'fatal',data:{type:'ProtocolError'}})}
 });
 const initial=await first;
 const root=path.dirname(fileURLToPath(import.meta.url));
 const work=path.resolve(initial.work);fs.mkdirSync(work,{recursive:true});process.chdir(work);
 globalThis.rc={work,root,call,track,requests:0,children:0,config:initial.config,ignoreSchedule:silent};
+globalThis.rc.diagnostics=diagnostics;
 installNetwork(initial.config,diagnostics);
 installFetchDiagnostics(diagnostics);
 const timer=setInterval;

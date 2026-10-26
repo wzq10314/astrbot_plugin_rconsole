@@ -1,3 +1,4 @@
+import {ADAPTER_ERRORS} from '../../../delivery-policy.mjs';
 import axios from "axios";
 import { exec, execSync } from "../../../safe-process.mjs";
 import { HttpsProxyAgent } from 'https-proxy-agent';
@@ -41,7 +42,7 @@ const releaseTwitterCycleTls = async () => {
 
 import puppeteer from "../../../lib/puppeteer/puppeteer.js";
 import VideoCard from '../model/video-card.js';
-import { replyWithRetry, isReplySuccess } from "../utils/retry.js";
+import { replyWithRetry, replyOptionalPreview, isReplySuccess } from "../utils/retry.js";
 import {
     BILI_CDN_SELECT_LIST,
     BILI_DEFAULT_INTRO_LEN_LIMIT,
@@ -1678,10 +1679,11 @@ export class tools extends plugin {
         if (isLimitDuration) {
             const durationInMinutes = (durationForCheck / 60).toFixed(0); // 使用 durationForCheck
             biliInfo.push(`${DIVIDING_LINE.replace('{}', '限制说明')}\n当前视频时长约：${durationInMinutes}分钟，\n大于管理员设置的最大时长 ${(this.biliDuration / 60).toFixed(2).replace(/\.00$/, '')} 分钟！`);
+            // With duration limiting this card is the entire result, so failure remains fatal.
             await replyWithRetry(e, Bot, biliInfo);
             return true;
         } else {
-            await replyWithRetry(e, Bot, biliInfo);
+            await replyOptionalPreview(e, Bot, biliInfo);
         }
         // 只提取音乐处理
         if (e.msg !== undefined && e.msg.startsWith("音乐")) {
@@ -2001,6 +2003,8 @@ export class tools extends plugin {
                 // 上传视频
                 return await this.sendVideoToUpload(e, `${tempPath}.mp4`);
             } catch (err) {
+                // A final-send failure must not become a successful metadata-only parse.
+                if (ADAPTER_ERRORS.has(err?.code)) throw err;
                 // 错误处理
                 logger.error('[R插件][哔哩哔哩视频发送]下载错误，具体原因为:', err);
                 e.reply("解析失败，请重试一下");
@@ -6356,11 +6360,18 @@ export class tools extends plugin {
                 }
             }
         } catch (err) {
+            if (ADAPTER_ERRORS.has(err?.code)) {
+                // Cleanup failure must not replace an uncertain final-send outcome.
+                const retryPath = path.replace(/(\.\w+)$/, '_retry$1');
+                await Promise.allSettled([checkAndRemoveFile(path), checkAndRemoveFile(retryPath)]);
+                throw err;
+            }
             logger.error(`[R插件][发送视频判断是否需要上传] 发生错误:\n ${err}`);
             // 如果发送失败，也尝试删除，避免残留
             await checkAndRemoveFile(path);
             const retryPath = path.replace(/(\.\w+)$/, '_retry$1');
             await checkAndRemoveFile(retryPath);
+            if (ADAPTER_ERRORS.has(err?.code)) throw err;
             return false;
         }
     }
