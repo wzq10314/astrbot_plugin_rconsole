@@ -6,6 +6,7 @@ import YAML from 'yaml';
 import {installNetwork} from './network.mjs';
 import {createDiagnostics,installFetchDiagnostics,safeError} from './diagnostics.mjs';
 import {rpcError} from './delivery-policy.mjs';
+import {createDouyinDelivery} from './douyin-delivery.mjs';
 import renderer from './lib/puppeteer/puppeteer.js';
 
 const output=process.stdout.write.bind(process.stdout);
@@ -76,6 +77,9 @@ const e={...msg,isPrivate:msg.isPrivate===true,isGroup:msg.isGroup===true,bot:Bo
  group:{sendFile:upload,fs:{upload}},friend:{sendFile:upload},
  runtime:{common:{makeForwardMsg:async(_e,rows)=>Bot.makeForwardMsg(rows)}},
  getReply:()=>call('get_reply',{}),getReplyMsg:()=>call('get_reply',{})};
+const douyinDelivery=createDouyinDelivery({route:initial.route,send:e.reply,
+ nickname:e.sender?.card||e.user_id,userId:e.user_id});
+e.reply=douyinDelivery.reply;
 const workerSpan=diagnostics.begin('worker');
 try {
  const entries=[],methodNames=new Map();
@@ -94,6 +98,7 @@ try {
  }
  // Replace the generic summary path with AstrBot's selected model and bounded public fetch.
  const tool=entries.find(([name])=>name==='tools')[1];
+ douyinDelivery.install(tool);
  if(!initial.config.aiBaseURL||!initial.config.aiApiKey)
   tool._generalLinkShareSummary=(_e,url)=>track(diagnostics.run('method',
    {name:methodNames.get('tools').get('_generalLinkShareSummary')},
@@ -105,6 +110,7 @@ try {
   if(!rule || (rule.permission==='master'&&!e.isMaster)) throw Error('PermissionError');
   diagnosticStage='route';
   await diagnostics.run('route',{name:methodNames.get(entry[0]).get(rule.fnc)},()=>entry[1][rule.fnc](e));
+   douyinDelivery.assertHealthy();
  }
  // Upstream QR methods create timers; wait for both their polling and un-awaited replies.
  diagnosticStage='idle';
@@ -117,5 +123,6 @@ try {
  idleSpan.end();diagnosticStage='shutdown';
  await diagnostics.run('shutdown',{},()=>renderer.shutdown());
  workerSpan.end();diagnostics.snapshot('worker');clear(diagnosticTimer);
+ douyinDelivery.assertHealthy();
  emit({op:'done'});process.exit(0);
 }catch(error){workerSpan.error(error);diagnostics.snapshot(diagnosticStage);clear(diagnosticTimer);emit({op:'fatal',data:{type:safeError(error)}});process.exit(1)}
