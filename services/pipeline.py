@@ -12,13 +12,25 @@ from ..utils.http import PublicHTTP
 PROVIDERS = {'bilibili': BilibiliService, 'douyin': DouyinService, 'xiaohongshu': XiaohongshuService}
 
 
+async def send_result_summary(platform, result, sender):
+    description = result.description
+    if platform == 'xiaohongshu' and description != result.title and len(description) > 78:
+        if len(description) > 75_000:
+            raise MediaError('小红书描述超过单条合并转发上限，请打开原文。')
+        chunks = [description[index:index + 1500] for index in range(0, len(description), 1500)]
+        await sender.text_with_receipt(result.summary(include_description=False))
+        await sender.forward_text(chunks)
+    else:
+        await sender.text(result.summary())
+
+
 async def parse_and_send(url: str, config: dict, sender):
     platform = identify_url(url)
     if platform not in PROVIDERS:
         raise MediaError('当前解析支持 B站、抖音、小红书。')
     async with PublicHTTP(config['media_request_timeout']) as http:
         result = await PROVIDERS[platform]().resolve(url, http, config)
-        await sender.text(result.summary())
+        await send_result_summary(platform, result, sender)
         with tempfile.TemporaryDirectory(prefix='rconsole-media-') as temp:
             downloader = Downloader(http, config, Path(temp))
             if result.images:

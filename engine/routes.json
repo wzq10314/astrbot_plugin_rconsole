@@ -117,7 +117,7 @@
   },
   {
     "app": "tools",
-    "reg": "((v|live).douyin.com|webcast.amemv.com|iesdouyin.com|www.douyin.com/(video|note|live|share|jingxuan|discover))",
+    "reg": "(?:(?:v|live)\\.douyin\\.com|webcast\\.amemv\\.com|iesdouyin\\.com|www\\.douyin\\.com/(?:video|note|live|share|jingxuan|discover|article)|m\\.douyin\\.com/share/article/|ˇˇ[^\\sˇ※]{6,128}※※|(?:抖音|[Dd]ou音)[\\s\\S]{0,100}(?:##[A-Za-z0-9_+/=-]{6,128}##|%%[A-Za-z0-9_+/=-]{6,128}%%|\\$\\$[A-Za-z0-9_+/=-]{6,128}\\$\\$|[￥¥][A-Za-z0-9_+/=-]{6,128}[￥¥]|ωω[^\\sω]{6,128}ωω|ΔΔ[^\\sΔ]{6,128}ΔΔ|€[^\\s€]{6,128}€))",
     "fnc": "douyin"
   },
   {

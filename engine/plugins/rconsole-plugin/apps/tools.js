@@ -140,6 +140,10 @@ import { checkAndRemoveFile, checkFileExists, deleteFolderRecursive, findFirstMp
 import { buildBiliCommentRenderData, fetchBiliComments } from "../utils/bili-comment.js";
 import { buildDouyinCommentRenderData, fetchDouyinComments, getDouyinEmojiMap } from "../utils/douyin-comment.js";
 import { resolveDouyinVideoBySsr } from "../utils/douyin.js";
+import {
+    confirmedReply, fetchPublicArticle, fetchPublicShareMedia, resolvePublicDouyinShare,
+    sendPublicArticle, sendXhsDescription
+} from "../utils/public-share.js";
 import GeneralLinkAdapter from "../utils/general-link-adapter.js";
 import { contentEstimator } from "../utils/link-share-summary-util.js";
 import { llmRead } from "../utils/llm-util.js";
@@ -222,7 +226,7 @@ export class tools extends plugin {
                     fnc: "trans",
                 },
                 {
-                    reg: "((v|live).douyin.com|webcast.amemv.com|iesdouyin.com|www.douyin.com/(video|note|live|share|jingxuan|discover))",
+                    reg: "(?:(?:v|live)\\.douyin\\.com|webcast\\.amemv\\.com|iesdouyin\\.com|www\\.douyin\\.com/(?:video|note|live|share|jingxuan|discover|article)|m\\.douyin\\.com/share/article/|ˇˇ[^\\sˇ※]{6,128}※※|(?:抖音|[Dd]ou音)[\\s\\S]{0,100}(?:##[A-Za-z0-9_+/=-]{6,128}##|%%[A-Za-z0-9_+/=-]{6,128}%%|\\$\\$[A-Za-z0-9_+/=-]{6,128}\\$\\$|[￥¥][A-Za-z0-9_+/=-]{6,128}[￥¥]|ωω[^\\sω]{6,128}ωω|ΔΔ[^\\sΔ]{6,128}ΔΔ|€[^\\s€]{6,128}€))",
                     fnc: "douyin",
                 },
                 {
@@ -536,10 +540,10 @@ export class tools extends plugin {
             logger.info(`[R插件][全局解析控制] ${RESOLVE_CONTROLLER_NAME_ENUM.douyin} 已拦截`);
             return false;
         }
-        const urlRex = /(http:\/\/|https:\/\/)((v|live).douyin.com\/[A-Za-z\d._?%&+\-=\/#]*|webcast.amemv.com\/[A-Za-z\d._?%&+\-=\/#]*|(www\.)?iesdouyin.com\/[A-Za-z\d._?%&+\-=\/#]*|www.douyin.com\/((video|note|live)\/[0-9]+|share\/slides\/[0-9]+|(jingxuan|discover)\?[A-Za-z\d._?%&+\-=\/#]*modal_id=[0-9]+[A-Za-z\d._?%&+\-=\/#]*))/;
-        // 检测无效链接，例如：v.douyin.com，静默忽略
+        const urlRex = /(http:\/\/|https:\/\/)((v|live)\.douyin\.com\/[A-Za-z\d._?%&+\-=\/#]*|webcast\.amemv\.com\/[A-Za-z\d._?%&+\-=\/#]*|(www\.)?iesdouyin\.com\/[A-Za-z\d._?%&+\-=\/#]*|m\.douyin\.com\/share\/article\/[0-9]+|www\.douyin\.com\/((video|note|live|article)\/[0-9]+|share\/(slides|article)\/[0-9]+|(jingxuan|discover)\?[A-Za-z\d._?%&+\-=\/#]*modal_id=[0-9]+[A-Za-z\d._?%&+\-=\/#]*))/;
+        // 无常规链接时，只使用公开口令解析通道；不进入有登录配置的接口。
         if (!urlRex.test(e.msg)) {
-            return false;
+            return this.handlePublicDouyinShare(e);
         }
         // 获取链接
         let douUrl = urlRex.exec(e.msg.trim())[0];
@@ -549,6 +553,8 @@ export class tools extends plugin {
             ttwid = ttwidValue;
             douUrl = location;
         }
+        const publicArticleId = /\/article\/([0-9]+)(?:[/?#]|$)/.exec(douUrl)?.[1];
+        if (publicArticleId) return this.handlePublicDouyinArticle(e, publicArticleId);
         // 抖音动图处理支持BGM和有声动图
         if (douUrl.includes("share/slides")) {
             const detailIdMatch = douUrl.match(/\/slides\/(\d+)/);
@@ -718,6 +724,11 @@ export class tools extends plugin {
             }
             const urlTypeCode = item.aweme_type;
             const urlType = douyinTypeMap[urlTypeCode];
+            if (urlTypeCode === 163 || item.articleInfo || item.article_info) {
+                // Returning the promise keeps an article delivery failure out of
+                // the older video/album fallback path.
+                return this.handlePublicDouyinArticle(e, douId);
+            }
             // 核心内容
             if (urlType === "video") {
                 const { play_addr: { uri: videoAddrURI }, duration, cover } = item.video;
@@ -799,6 +810,48 @@ export class tools extends plugin {
             logger.error(err);
             logger.mark(`Cookie 过期或者 Cookie 没有填写，请参考\n${HELP_DOC}\n尝试无效后可以到官方QQ群[575663150]提出 bug 等待解决`);
             await e.reply("本次抖音内容未能处理完成，接口请求、视频下载或发送失败。请稍后再试。");
+        }
+        return true;
+    }
+
+    async handlePublicDouyinArticle(e, id) {
+        const article = await fetchPublicArticle(id, axios.get.bind(axios));
+        if (!article) {
+            confirmedReply(await e.reply('此抖音长图文暂无法从公开页面读取，请在抖音打开原文。'));
+            return true;
+        }
+        await sendPublicArticle(article, e, {
+            prefix: this.identifyPrefix, image: value => segment.image(value),
+            makeForward: rows => Bot.makeForwardMsg(rows),
+        });
+        return true;
+    }
+
+    async handlePublicDouyinShare(e) {
+        const get = axios.get.bind(axios);
+        const target = await resolvePublicDouyinShare(e.msg, get);
+        if (!target) return false;
+        if (target.unavailable) {
+            confirmedReply(await e.reply('抖音口令已过期、不可公开访问或格式不受支持，请重新复制公开分享链接。'));
+            return true;
+        }
+        if (target.type === 'article') return this.handlePublicDouyinArticle(e, target.id);
+        const media = await fetchPublicShareMedia(target, get);
+        if (!media || (!media.images && this.douyinCompression && !(Number(media.item?.video?.width) > 0 &&
+            Number(media.item?.video?.height) > 0 && Math.min(media.item.video.width, media.item.video.height) <= 720))) {
+            confirmedReply(await e.reply(`已识别抖音公开分享：${target.url}\n公开页面暂未返回符合设置的媒体。`));
+            return true;
+        }
+        if (media.images) {
+            confirmedReply(await e.reply(`${this.identifyPrefix}识别：抖音图文${media.title ? `，${media.title}` : ''}`));
+            // AstrBot's route-local policy groups all static images in one forward.
+            confirmedReply(await e.reply(media.images.map(url => segment.image(url))));
+        } else {
+            await this.handleDouyinResolvedVideo(e, {
+                douId: target.id, item: media.item, author: media.item.author || {},
+                authorNickname: media.item.author?.nickname || '抖音用户', desc: media.title,
+                durationSeconds: media.durationSeconds, coverUrl: media.coverUrl, videoUrl: media.videoUrl,
+            });
         }
         return true;
     }
@@ -1228,8 +1281,6 @@ export class tools extends plugin {
             const musicTitle = item.music.matched_pgc_sound?.title || item.music.title || '抖音BGM';
             // 歌手优先级：版权音乐作者 > 原声音乐作者
             const musicAuthor = item.music.matched_pgc_sound?.author || item.music.author || '';
-            // 完整标题格式：歌曲名 - 歌手
-            const fullTitle = musicAuthor ? `${musicTitle} - ${musicAuthor}` : musicTitle;
 
             // --- 2. 根据配置类型发送消息 ---
             if (this.douyinBGMSendType === 'card') {
@@ -1249,7 +1300,7 @@ export class tools extends plugin {
                 }
 
                 // 发送自定义音乐卡片
-                await sendCustomMusicCard(e, douUrl, musicUrl, fullTitle, musicImage);
+                await sendCustomMusicCard(e, douUrl, musicUrl, musicTitle, musicImage, "custom", musicAuthor);
             } else {
                 // --- 语音消息 ---
 
@@ -2665,7 +2716,7 @@ export class tools extends plugin {
     }
 
     /**
-     * 发送小红书描述预览，并在描述过长时补发完整内容。
+     * 短笔记直发全文；长笔记先发识别信息，再用一条合并转发承载正文。
      *
      * 发送顺序固定为：先等待预览消息发送完成，再发送完整合并转发。
      * 视频笔记可通过 prefixMsg 把封面图放在预览消息最前面，普通图文笔记不传即可。
@@ -2678,24 +2729,11 @@ export class tools extends plugin {
      * @returns {Promise<void>} 仅负责发送消息，不返回发送结果
      */
     async sendXhsDescPreview(e, title, desc, prefixMsg = [], maxLen = XHS_DESC_LEN_LIMIT) {
-        // 接口偶尔可能不返回 desc，这里统一转成字符串，避免后续 length 判断报错
-        const fullDesc = String(desc ?? "");
-        // 预览消息和完整转发共用同一个头部，避免两处文案不一致
         const header = `${this.identifyPrefix}识别：小红书, ${title}`;
-        // prefixMsg 只放进预览消息，例如视频封面；完整转发只保留标题和原始描述
-        const previewMsg = [...prefixMsg, `${header}\n${truncateString(fullDesc, maxLen)}`];
-
-        // 必须等待预览先发出，防止完整转发先于预览抵达
-        await replyWithRetry(e, Bot, previewMsg.length === 1 ? previewMsg[0] : previewMsg);
-
-        // 描述未超长时，预览已经包含完整内容，不再额外发送合并转发
-        if (fullDesc.length <= maxLen) {
-            return;
-        }
-
-        // 超长描述用合并转发承载全文，避免普通消息过长影响可读性或发送成功率
-        const forwardMsg = await Bot.makeForwardMsg(textArrayToMakeForward(e, [header, fullDesc]));
-        await replyWithRetry(e, Bot, forwardMsg);
+        await sendXhsDescription(e, {
+            header, description: desc, prefix: prefixMsg, limit: maxLen,
+            makeForward: rows => Bot.makeForwardMsg(rows), textRows: textArrayToMakeForward,
+        });
     }
 
     // 小红书解析

@@ -1,17 +1,7 @@
 {
   "upstream_url": "https://gitee.com/kyrzy0416/rconsole-plugin",
-  "commit": "7a078112a0c5ec9b4228171bd498efc975f4de16",
-  "date": "2026-10-18",
-  "changed_upstream_files": {
-    "apps/tools.js": "7e92a1d8d561e699d4827982e6c0cfd3e1e3556a9704025713207ed679f3c26d",
-    "utils/music-platform/qq.js": "1220f474ac6aa6a15e863bcccb8792de0076c3e4c4712aab1f2c7a2424da6939",
-    "utils/qqmusic.js": "50d3ae9b5341ee4979a5f6300c84ef1047d70132c92f2ef1390a4ed7255397de"
-  },
-  "mapping": {
-    "apps/tools.js": "engine/plugins/rconsole-plugin/apps/tools.js",
-    "utils/music-platform/qq.js": "engine/plugins/rconsole-plugin/utils/music-platform/qq.js",
-    "utils/qqmusic.js": "engine/plugins/rconsole-plugin/utils/qqmusic.js"
-  },
+  "commit": "895355010b1b4e0dbb786d5f08ec5026f4d29d57",
+  "date": "2026-11-25",
   "preserve": [
     "QQ official send receipt confirmation",
     "no duplicated retries",
@@ -23,7 +13,37 @@
     "Per-user private state and trace sanitization"
   ],
   "public_config_fixture_source": "unchanged current GitHub defaults; not a production configuration export",
-  "previous_commit": "66d2081eacae9a00957ff70c59b8ad2da36c4e41",
+  "previous_commit": "7a078112a0c5ec9b4228171bd498efc975f4de16",
   "owner_parent_commit": "a56b59c21f6a67886188b290f1e03096b586acc9",
-  "upstream_github_url": "https://github.com/zhiyu1998/rconsole-plugin"
+  "upstream_github_url": "https://github.com/zhiyu1998/rconsole-plugin",
+  "sync_mode": "selected public-compatible behaviors",
+  "prior_mapping": {
+    "apps/tools.js": "engine/plugins/rconsole-plugin/apps/tools.js",
+    "utils/music-platform/qq.js": "engine/plugins/rconsole-plugin/utils/music-platform/qq.js",
+    "utils/qqmusic.js": "engine/plugins/rconsole-plugin/utils/qqmusic.js"
+  },
+  "prior_changed_upstream_files": {
+    "apps/tools.js": "7e92a1d8d561e699d4827982e6c0cfd3e1e3556a9704025713207ed679f3c26d",
+    "utils/music-platform/qq.js": "1220f474ac6aa6a15e863bcccb8792de0076c3e4c4712aab1f2c7a2424da6939",
+    "utils/qqmusic.js": "50d3ae9b5341ee4979a5f6300c84ef1047d70132c92f2ef1390a4ed7255397de"
+  },
+  "observed_upstream_files": {
+    "guoba.support.js": "69f578849f0ce1ea61b10544a43301e5071e71650de08c08fc8c568035295eba",
+    "apps/tools.js": "7eea08e0726f0ac143d4d9d8aff2ffd4ac80cfb045fc36f66f5d31c69577dfe2",
+    "config/tools.yaml": "91710537651ae045e68b511e35ac9b24ce2c451522583c1bcd1f960190d1b705",
+    "constants/constant.js": "3f0075e6cf7375333307416f11c1bef7bd43d219c7d04f89eb2ba57c42230200",
+    "constants/tools.js": "bf9afe4bb6c317ad195fe5bc077276b889ed747ee21b64a2f1b34d01b5f68565",
+    "utils/douyin.js": "e54c8df195a64219e52e1dd575270c8e1330355a964eec9ab58c8125ab154d69"
+  },
+  "adopted": [
+    "public Douyin share code and article view",
+    "Douyin music card subtitle",
+    "Xiaohongshu long description via confirmed merged forward"
+  ],
+  "not_adopted": [
+    "authenticated app-detail fallback for denied or private/ephemeral content",
+    "open-platform identity header fallback",
+    "download and execute remote share matching regex",
+    "upstream-only Guoba settings"
+  ]
 }

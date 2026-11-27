@@ -26,7 +26,7 @@ from .services.engine import ENGINE
 from .services.webpage import webpage_url, screenshot_and_send
 
 
-@register("astrbot_plugin_rconsole", "wzq10314", "RConsole 全功能核心 AstrBot 适配版", "1.0.10")
+@register("astrbot_plugin_rconsole", "wzq10314", "RConsole 全功能核心 AstrBot 适配版", "1.0.12")
 class RConsolePlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
@@ -197,7 +197,7 @@ class RConsolePlugin(Star):
                     yield event.plain_result('媒体解析已关闭。')
                     event.stop_event()
                 return
-            explicit_command = text.startswith('#') or not ('http://' in text or 'https://' in text)
+            explicit_command = text.startswith('#') or (route['fnc'] != 'douyin' and not ('http://' in text or 'https://' in text))
             if not explicit_command and not self.settings['media_auto_parse']:
                 return
             groups = self.settings['media_groups']
